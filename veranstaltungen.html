@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="de">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Veranstaltungen � Verein Voralpen</title>
+  <title>Veranstaltungen – Verein Voralpen</title>
   <link rel="stylesheet" href="css/style.css">
   <style>
     .events-bg {
@@ -46,7 +46,7 @@
       .events-grid { grid-template-columns: 1fr; }
     }
 
-    /* �� Carousel �� */
+    /* ── Carousel ── */
     .carousel {
       position: relative;
       width: 100%;
@@ -118,26 +118,26 @@
       </a>
       <ul class="nav-links">
         <li><a href="index.html">Home</a></li>
-        <li><a href="ankuendigungen.html">Ank�ndigungen</a></li>
+        <li><a href="ankuendigungen.html">Ankündigungen</a></li>
         <li><a href="veranstaltungen.html" class="active">Veranstaltungen</a></li>
         <li><a href="kurse.html">Kurse</a></li>
         <li><a href="projekte.html">Projekte</a></li>
-        <li><a href="uber-uns.html">�ber Uns</a></li>
+        <li><a href="uber-uns.html">Über Uns</a></li>
         <li><a href="kontakt.html">Kontakt</a></li>
       </ul>
-      <button class="admin-btn" id="admin-btn" aria-label="Admin-Bereich">??</button>
-      <button class="hamburger" aria-label="Men� �ffnen">
+      <button class="admin-btn" id="admin-btn" aria-label="Admin-Bereich">🔒</button>
+      <button class="hamburger" aria-label="Menü öffnen">
         <span></span><span></span><span></span>
       </button>
     </nav>
   </div>
   <nav class="mobile-nav">
     <a href="index.html">Home</a>
-    <a href="ankuendigungen.html">Ank�ndigungen</a>
+    <a href="ankuendigungen.html">Ankündigungen</a>
     <a href="veranstaltungen.html">Veranstaltungen</a>
     <a href="kurse.html">Kurse</a>
     <a href="projekte.html">Projekte</a>
-    <a href="uber-uns.html">�ber Uns</a>
+    <a href="uber-uns.html">Über Uns</a>
     <a href="kontakt.html">Kontakt</a>
   </nav>
 </header>
@@ -147,7 +147,7 @@
   <div class="container">
     <h2 style="font-size:1.6rem; font-weight:800; color:#1a3c5e; margin-bottom:40px;">Vergangene Veranstaltungen</h2>
     <div class="events-grid" id="events-grid">
-      <div class="event-item" style="grid-column:1/-1; text-align:center; color:#666; padding:32px 0;" id="events-loading">Wird geladen�</div>
+      <div class="event-item" style="grid-column:1/-1; text-align:center; color:#666; padding:32px 0;" id="events-loading">Wird geladen…</div>
     </div>
   </div>
 </div>
@@ -209,7 +209,7 @@ function createCarousel(images) {
   return wrap;
 }
 
-// T�m postlar� API'den y�kle
+// Tüm postları API'den yükle
 fetch('/api/posts')
   .then(r => r.json())
   .then(posts => {
@@ -239,7 +239,7 @@ fetch('/api/posts')
       desc.textContent = p.content;
       const span = document.createElement('span');
       span.className = 'event-date';
-      span.textContent = date + ' � 1 min read';
+      span.textContent = date + ' · 1 min read';
 
       div.appendChild(h3);
       div.appendChild(desc);
@@ -274,19 +274,19 @@ fetch('/api/posts')
         <p style="margin-top:6px;">Veranstaltungen in der Schweiz</p>
         <div class="footer-social">
           <a href="#" class="social-btn">f</a>
-          <a href="#" class="social-btn">??</a>
-          <a href="#" class="social-btn">d</a>
-          <a href="#" class="social-btn">??</a>
+          <a href="#" class="social-btn">📷</a>
+          <a href="#" class="social-btn">♪</a>
+          <a href="#" class="social-btn">𝕏</a>
         </div>
       </div>
       <div class="footer-col">
         <h4>Navigation</h4>
         <a href="index.html">Home</a>
         <a href="veranstaltungen.html">Veranstaltungen</a>
-        <a href="ankuendigungen.html">Ank�ndigungen</a>
+        <a href="ankuendigungen.html">Ankündigungen</a>
         <a href="kurse.html">Kurse</a>
         <a href="projekte.html">Projekte</a>
-        <a href="uber-uns.html">�ber Uns</a>
+        <a href="uber-uns.html">Über Uns</a>
         <a href="kontakt.html">Kontakt</a>
       </div>
       <div class="footer-col">
@@ -295,7 +295,7 @@ fetch('/api/posts')
         <a href="tel:0798101948">079 810 19 48</a>
       </div>
     </div>
-    <div class="footer-bottom">� 2024. All rights reserved</div>
+    <div class="footer-bottom">© 2024. All rights reserved</div>
   </div>
 </footer>
 
