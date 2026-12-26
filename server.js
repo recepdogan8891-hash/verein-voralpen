@@ -430,30 +430,25 @@ app.post('/api/announcements', requireAuth, upload.single('image'), (req, res) =
   res.json({ success: true, id: r.lastInsertRowid });
 });
 
+function removeUploadFile(p) {
+  if (p && p.startsWith('/uploads/')) { try { fs.unlinkSync(path.join(__dirname, 'uploads', path.basename(p))); } catch (_) {} }
+}
 app.put('/api/announcements/:id', requireAuth, upload.single('image'), (req, res) => {
-  const { title, content, date_text, time_text, location, form_url, online_link, remove_image } = req.body;
-  if (!title || !content) return res.status(400).json({ error: 'Pflichtfelder fehlen' });
+  const { title, content, event_date, time_text, location, form_url, online_link, remove_image } = req.body;
+  if (!title || !content || !event_date) return res.status(400).json({ error: 'Bitte Titel, Datum und Beschreibung ausfüllen.' });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(event_date)) return res.status(400).json({ error: 'Ungültiges Datum.' });
+  if (event_date < zurichToday()) return res.status(400).json({ error: 'Das Datum darf nicht in der Vergangenheit liegen.' });
   const fu = cleanUrl(form_url), ol = cleanUrl(online_link);
   if (fu === null || ol === null) return res.status(400).json({ error: 'Bitte einen gültigen Link mit https:// angeben.' });
-  const item = db.prepare('SELECT * FROM announcements WHERE id = ?').get(req.params.id);
+  const item = db.prepare("SELECT * FROM announcements WHERE id = ? AND type = 'event'").get(req.params.id);
   if (!item) return res.status(404).json({ error: 'Nicht gefunden' });
-  let image_path;
-  if (req.file) {
-    image_path = `/uploads/${req.file.filename}`;
-  } else if (remove_image === '1') {
-    if (item.image_path) { const fp = '.' + item.image_path; if (fs.existsSync(fp)) fs.unlinkSync(fp); }
-    image_path = null;
-  }
-  if (image_path !== undefined) {
-    db.prepare('UPDATE announcements SET title=?,content=?,date_text=?,time_text=?,location=?,form_url=?,online_link=?,image_path=? WHERE id=?')
-      .run(title, content, date_text||'', time_text||'', location||'', fu, ol, image_path, req.params.id);
-  } else {
-    db.prepare('UPDATE announcements SET title=?,content=?,date_text=?,time_text=?,location=?,form_url=?,online_link=? WHERE id=?')
-      .run(title, content, date_text||'', time_text||'', location||'', fu, ol, req.params.id);
-  }
+  let image_path = item.image_path;
+  if (req.file) { removeUploadFile(item.image_path); image_path = '/uploads/' + req.file.filename; }
+  else if (remove_image === '1') { removeUploadFile(item.image_path); image_path = null; }
+  db.prepare("UPDATE announcements SET title=?, content=?, event_date=?, time_text=?, location=?, form_url=?, online_link=?, image_path=? WHERE id=? AND type = 'event'")
+    .run(title, content, event_date, time_text || '', location || '', fu, ol, image_path, req.params.id);
   res.json({ success: true });
 });
-
 app.delete('/api/announcements/:id', requireAuth, (req, res) => {
   const item = db.prepare('SELECT * FROM announcements WHERE id = ?').get(req.params.id);
   if (!item) return res.status(404).json({ error: 'Nicht gefunden' });
@@ -509,6 +504,20 @@ app.post('/api/team', requireAuth, upload.single('photo'), (req, res) => {
   const photo = req.file ? '/uploads/' + req.file.filename : null;
   const r = db.prepare("INSERT INTO team_members (first_name, last_name, profession, gender, photo_path, sort_order) VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM team_members))").run(first, last, prof, gender, photo);
   res.json({ success: true, id: r.lastInsertRowid });
+});
+app.put('/api/team/:id', requireAuth, upload.single('photo'), (req, res) => {
+  const item = db.prepare('SELECT * FROM team_members WHERE id = ?').get(req.params.id);
+  if (!item) return res.status(404).json({ error: 'Nicht gefunden' });
+  const first = String(req.body.first_name || '').trim().slice(0, 100);
+  const last = String(req.body.last_name || '').trim().slice(0, 100);
+  const prof = String(req.body.profession || '').trim().slice(0, 150);
+  const gender = req.body.gender === 'm' ? 'm' : 'w';
+  if (!first || !last) return res.status(400).json({ error: 'Bitte Vorname und Nachname angeben.' });
+  let photo = item.photo_path;
+  if (req.file) { removeUploadFile(item.photo_path); photo = '/uploads/' + req.file.filename; }
+  else if (req.body.remove_photo === '1') { removeUploadFile(item.photo_path); photo = null; }
+  db.prepare('UPDATE team_members SET first_name=?, last_name=?, profession=?, gender=?, photo_path=? WHERE id=?').run(first, last, prof, gender, photo, req.params.id);
+  res.json({ success: true });
 });
 app.delete('/api/team/:id', requireAuth, (req, res) => {
   const row = db.prepare('SELECT photo_path FROM team_members WHERE id = ?').get(req.params.id);

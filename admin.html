@@ -383,7 +383,9 @@
               <input type="file" id="ann-image-input" name="image" accept="image/*" style="display:none;">
             </div>
           </div>
+          <label style="display:flex; gap:8px; align-items:center; font-size:0.85rem; margin-bottom:12px;"><input type="checkbox" name="remove_image" value="1" style="width:auto;"> Vorhandenes Foto entfernen</label>
           <button type="submit" class="btn" id="ann-submit-btn" style="max-width:200px;">Veröffentlichen</button>
+          <button type="button" class="btn" id="ann-cancel-btn" onclick="cancelAnnEdit()" style="max-width:200px; display:none; background:#6b7280;">Abbrechen</button>
           <div id="ann-success" class="alert success">✓ Veranstaltung gespeichert!</div>
           <div id="ann-error" class="alert error">Fehler beim Speichern.</div>
         </form>
@@ -406,7 +408,9 @@
             <select name="gender"><option value="w">Frau</option><option value="m">Mann</option></select>
           </div>
           <div class="form-group"><label>Foto (optional)</label><input type="file" name="photo" accept="image/*"></div>
+          <label style="display:flex; gap:8px; align-items:center; font-size:0.85rem; margin-bottom:12px;"><input type="checkbox" name="remove_photo" value="1" style="width:auto;"> Vorhandenes Foto entfernen</label>
           <button type="submit" class="btn" id="team-submit-btn" style="max-width:200px;">Speichern</button>
+          <button type="button" class="btn" id="team-cancel-btn" onclick="cancelTeamEdit()" style="max-width:200px; display:none; background:#6b7280;">Abbrechen</button>
           <div id="team-success" class="alert success">✓ Teammitglied gespeichert!</div>
           <div id="team-error" class="alert error">Fehler beim Speichern.</div>
         </form>
@@ -748,6 +752,7 @@
     const r = await fetch('/api/team');
     if (!r.ok) return;
     const items = await r.json();
+    window.teamCache = items;
     const list = document.getElementById('team-list');
     if (!items.length) { list.innerHTML = '<div class="empty-state">Noch keine Teammitglieder.</div>'; return; }
     list.innerHTML = items.map(m => {
@@ -757,9 +762,33 @@
         '<div class="post-info"><h3>' + escHtml(m.first_name + ' ' + m.last_name) + '</h3>' +
         (m.profession ? '<p>' + escHtml(m.profession) + '</p>' : '') +
         '<span class="post-date">' + (m.photo_path ? 'mit Foto' : (m.gender === 'm' ? 'Platzhalter: Mann' : 'Platzhalter: Frau')) + '</span></div>' +
-        '<div class="post-actions"><button class="btn-sm btn-danger" onclick="deleteTeam(' + m.id + ')">Löschen</button></div></div>';
+        '<div class="post-actions"><button class="btn-sm" style="background:#2a7de1;color:#fff;" onclick="editTeam(' + m.id + ')">Bearbeiten</button> <button class="btn-sm btn-danger" onclick="deleteTeam(' + m.id + ')">Löschen</button></div></div>';
     }).join('');
   }
+
+  function editTeam(id) {
+    const m = (window.teamCache || []).find(x => x.id === id);
+    if (!m) return;
+    const f = document.getElementById('team-form');
+    f.elements['first_name'].value = m.first_name || '';
+    f.elements['last_name'].value = m.last_name || '';
+    f.elements['profession'].value = m.profession || '';
+    f.elements['gender'].value = m.gender === 'm' ? 'm' : 'w';
+    f.elements['remove_photo'].checked = false;
+    window.editingTeamId = id;
+    document.getElementById('team-submit-btn').textContent = 'Änderungen speichern';
+    document.getElementById('team-cancel-btn').style.display = 'inline-block';
+    f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function cancelTeamEdit(keepMessage) {
+    document.getElementById('team-form').reset();
+    window.editingTeamId = null;
+    document.getElementById('team-submit-btn').textContent = 'Speichern';
+    document.getElementById('team-cancel-btn').style.display = 'none';
+    if (!keepMessage) document.getElementById('team-success').style.display = 'none';
+  }
+  window.editTeam = editTeam;
+  window.cancelTeamEdit = cancelTeamEdit;
 
   async function deleteTeam(id) {
     if (!confirm('Teammitglied wirklich löschen?')) return;
@@ -776,7 +805,7 @@
     btn.disabled = true; btn.textContent = 'Wird gespeichert…';
     let r;
     try {
-      r = await fetch('/api/team', { method: 'POST', body: new FormData(e.target) });
+      r = await fetch(window.editingTeamId ? '/api/team/' + window.editingTeamId : '/api/team', { method: window.editingTeamId ? 'PUT' : 'POST', body: new FormData(e.target) });
     } catch (netErr) {
       err.textContent = 'Keine Verbindung zum Server: ' + netErr.message;
       err.style.display = 'block';
@@ -785,7 +814,7 @@
     }
     if (r.ok) {
       suc.style.display = 'block';
-      e.target.reset();
+      cancelTeamEdit(true);
       loadTeam();
     } else {
       let msg = 'Fehler beim Speichern (HTTP ' + r.status + ').';
@@ -840,7 +869,7 @@
     btn.disabled = true; btn.textContent = 'Wird gespeichert…';
     let r;
     try {
-      r = await fetch('/api/announcements', { method: 'POST', body: new FormData(e.target) });
+      r = await fetch(window.editingAnnId ? '/api/announcements/' + window.editingAnnId : '/api/announcements', { method: window.editingAnnId ? 'PUT' : 'POST', body: new FormData(e.target) });
     } catch (netErr) {
       err.textContent = 'Keine Verbindung zum Server: ' + netErr.message;
       err.style.display = 'block';
@@ -849,7 +878,7 @@
     }
     if (r.ok) {
       suc.style.display = 'block';
-      e.target.reset();
+      cancelAnnEdit(true);
       document.getElementById('ann-file-name').textContent = '';
       document.getElementById('ann-image-input').closest('.upload-area').classList.remove('has-file');
       loadAnnouncements();
@@ -863,9 +892,40 @@
     btn.disabled = false; btn.textContent = 'Veröffentlichen';
   });
 
+  function editAnnouncement(id) {
+    const ev = (window.annCache || []).find(x => x.id === id);
+    if (!ev) return;
+    const f = document.getElementById('ann-form');
+    f.elements['title'].value = ev.title || '';
+    f.elements['event_date'].value = ev.event_date || '';
+    f.elements['time_text'].value = ev.time_text || '';
+    f.elements['location'].value = ev.location || '';
+    f.elements['form_url'].value = ev.form_url || '';
+    f.elements['online_link'].value = ev.online_link || '';
+    f.elements['content'].value = ev.content || '';
+    f.elements['remove_image'].checked = false;
+    window.editingAnnId = id;
+    document.getElementById('ann-submit-btn').textContent = 'Änderungen speichern';
+    document.getElementById('ann-cancel-btn').style.display = 'inline-block';
+    f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function cancelAnnEdit(keepMessage) {
+    const f = document.getElementById('ann-form');
+    f.reset();
+    window.editingAnnId = null;
+    document.getElementById('ann-file-name').textContent = '';
+    document.getElementById('ann-image-input').closest('.upload-area').classList.remove('has-file');
+    document.getElementById('ann-submit-btn').textContent = 'Veröffentlichen';
+    document.getElementById('ann-cancel-btn').style.display = 'none';
+    if (!keepMessage) document.getElementById('ann-success').style.display = 'none';
+  }
+  window.editAnnouncement = editAnnouncement;
+  window.cancelAnnEdit = cancelAnnEdit;
+
   async function loadAnnouncements() {
     const r = await fetch('/api/announcements');
     const items = await r.json();
+    window.annCache = items;
     const list = document.getElementById('ann-list');
     if (!items.length) { list.innerHTML = '<div class="empty-state">Noch keine Ankündigungen.</div>'; return; }
     list.innerHTML = items.map(item => `
@@ -880,6 +940,7 @@
           <span class="post-date">${item.event_date ? '📅 ' + item.event_date.split('-').reverse().join('.') : formatDate(item.created_at)}</span>
         </div>
         <div class="post-actions">
+          <button class="btn-sm" style="background:#2a7de1;color:#fff;" onclick="editAnnouncement(${item.id})">Bearbeiten</button>
           <button class="btn-sm btn-danger" onclick="deleteAnnouncement(${item.id})">Löschen</button>
         </div>
       </div>
