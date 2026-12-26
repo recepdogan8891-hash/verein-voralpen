@@ -172,6 +172,8 @@ app.use(session({
 ['css', 'js', 'images'].forEach(d => app.use('/' + d, express.static(path.join(__dirname, d))));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+// Ankündigungen page was merged into Veranstaltungen (permanent redirect)
+app.get('/ankuendigungen.html', (_req, res) => res.redirect(301, '/veranstaltungen.html'));
 app.get('/:page.html', (req, res, next) => {
   const file = path.join(__dirname, req.params.page + '.html');
   if (/^[\w-]+$/.test(req.params.page) && fs.existsSync(file)) return res.sendFile(file);
