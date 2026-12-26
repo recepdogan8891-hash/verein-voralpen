@@ -761,7 +761,15 @@
     const err = document.getElementById('ann-error');
     suc.style.display = 'none'; err.style.display = 'none';
     btn.disabled = true; btn.textContent = 'Wird gespeichert…';
-    const r = await fetch('/api/announcements', { method: 'POST', body: new FormData(e.target) });
+    let r;
+    try {
+      r = await fetch('/api/announcements', { method: 'POST', body: new FormData(e.target) });
+    } catch (netErr) {
+      err.textContent = 'Keine Verbindung zum Server: ' + netErr.message;
+      err.style.display = 'block';
+      btn.disabled = false; btn.textContent = 'Veröffentlichen';
+      return;
+    }
     if (r.ok) {
       suc.style.display = 'block';
       e.target.reset();
@@ -769,8 +777,9 @@
       document.getElementById('ann-image-input').closest('.upload-area').classList.remove('has-file');
       loadAnnouncements();
     } else {
-      const d = await r.json().catch(() => ({}));
-      err.textContent = d.error || 'Fehler beim Speichern.';
+      let msg = 'Fehler beim Speichern (HTTP ' + r.status + ').';
+      try { const d = await r.json(); if (d.error) msg = d.error; } catch (_) {}
+      err.textContent = msg;
       err.style.display = 'block';
     }
     btn.disabled = false; btn.textContent = 'Veröffentlichen';

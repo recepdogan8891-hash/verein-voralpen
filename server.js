@@ -378,6 +378,14 @@ db.exec(`
 try { db.exec(`ALTER TABLE announcements ADD COLUMN online_link TEXT DEFAULT ''`); } catch(_) {}
 try { db.exec(`ALTER TABLE announcements ADD COLUMN event_date TEXT DEFAULT ''`); } catch(_) {}
 
+// Public: upcoming events only (today or later, Europe/Zurich)
+app.get('/api/events/upcoming', (_req, res) => {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Zurich' });
+  res.json(db.prepare(
+    "SELECT id, title, content, time_text, location, form_url, online_link, image_path, event_date FROM announcements WHERE type = 'event' AND event_date != '' AND event_date >= ? ORDER BY event_date ASC, id ASC"
+  ).all(today));
+});
+
 app.get('/api/announcements', (_req, res) => {
   res.json(db.prepare("SELECT * FROM announcements ORDER BY (event_date = '') ASC, event_date ASC, created_at DESC").all());
 });
@@ -460,6 +468,15 @@ app.get('/api/contact', requireAuth, (_req, res) => {
 app.delete('/api/contact/:id', requireAuth, (req, res) => {
   db.prepare('DELETE FROM contact_messages WHERE id = ?').run(req.params.id);
   res.json({ success: true });
+});
+
+// ── Error handler: always answer with JSON + readable reason ──
+app.use((err, _req, res, _next) => {
+  console.error('Request error:', err.message);
+  const status = err.code === 'LIMIT_FILE_SIZE' ? 413 : (err.status || 400);
+  const msg = err.code === 'LIMIT_FILE_SIZE' ? 'Das Foto ist zu gross (max. 15 MB).'
+    : (err.message || 'Unbekannter Fehler auf dem Server.');
+  res.status(status).json({ error: msg });
 });
 
 // ── Start ─────────────────────────────────────────────────
