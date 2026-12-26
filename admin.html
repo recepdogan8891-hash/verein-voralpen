@@ -367,6 +367,12 @@
       <div id="posts-list"><div class="empty-state">Wird geladen…</div></div>
     </div>
 
+    <!-- Kontaktanfragen -->
+    <div class="panel" style="grid-column: 1 / -1;">
+      <h2>✉️ Kontaktanfragen</h2>
+      <div id="contact-list"><div class="empty-state">Wird geladen…</div></div>
+    </div>
+
     <!-- 4: Ankündigungen -->
     <div class="panel" style="grid-column: 1 / -1;">
       <h2>📢 Ankündigungen verwalten</h2>
@@ -728,6 +734,34 @@
     if (e.target === document.getElementById('edit-modal')) closeEditModal();
   });
 
+  // ── Kontaktanfragen ──
+  async function loadContacts() {
+    const r = await fetch('/api/contact');
+    if (!r.ok) return;
+    const items = await r.json();
+    const list = document.getElementById('contact-list');
+    if (!items.length) { list.innerHTML = '<div class="empty-state">Keine Nachrichten.</div>'; return; }
+    list.innerHTML = items.map(m => `
+      <div class="post-item">
+        <div class="post-thumb-placeholder">✉️</div>
+        <div class="post-info">
+          <h3>${escHtml(m.name || '(ohne Namen)')} – <a href="mailto:${escHtml(m.email)}">${escHtml(m.email)}</a></h3>
+          ${m.kurs ? '<p style="font-size:0.78rem; color:#2a7de1; font-weight:600;">Kurs: ' + escHtml(m.kurs) + '</p>' : ''}
+          <p style="white-space:pre-wrap;">${escHtml(m.message)}</p>
+          <span class="post-date">${formatDate(m.created_at)}</span>
+        </div>
+        <div class="post-actions">
+          <button class="btn-sm btn-danger" onclick="deleteContact(${m.id})">Löschen</button>
+        </div>
+      </div>`).join('');
+  }
+
+  async function deleteContact(id) {
+    if (!confirm('Nachricht wirklich löschen?')) return;
+    const r = await fetch(`/api/contact/${id}`, { method: 'DELETE' });
+    if (r.ok) loadContacts();
+  }
+
   // ── Ankündigungen ──
   document.querySelectorAll('input[name="type"]').forEach(r => r.addEventListener('change', () => {
     const isEvent = document.getElementById('ann-type-event').checked;
@@ -788,6 +822,7 @@
   }
 
   function showAdmin() {
+    loadContacts();
     loginScreen.style.display = 'none';
     adminScreen.style.display = 'block';
     loadAnnouncements();

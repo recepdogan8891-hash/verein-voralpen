@@ -425,6 +425,39 @@ app.delete('/api/announcements/:id', requireAuth, (req, res) => {
   res.json({ success: true });
 });
 
+// ── Contact messages (Kontakt / Kurse forms) ─────────────
+db.exec(`CREATE TABLE IF NOT EXISTS contact_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT DEFAULT '',
+  email TEXT NOT NULL,
+  message TEXT NOT NULL,
+  kurs TEXT DEFAULT '',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);`);
+const contactHits = new Map(); // ip -> { n, t }
+app.post('/api/contact', (req, res) => {
+  const now = Date.now();
+  const h = contactHits.get(req.ip) || { n: 0, t: now };
+  if (now - h.t > 60 * 60 * 1000) { h.n = 0; h.t = now; }
+  if (h.n >= 5) return res.status(429).json({ error: 'Zu viele Nachrichten. Bitte später erneut versuchen.' });
+  h.n++; contactHits.set(req.ip, h);
+  const name = String(req.body.name || '').trim().slice(0, 200);
+  const email = String(req.body.email || '').trim().slice(0, 200);
+  const message = String(req.body.message || '').trim().slice(0, 5000);
+  const kurs = String(req.body.kurs || '').slice(0, 200);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !message)
+    return res.status(400).json({ error: 'Bitte gültige E-Mail-Adresse und Nachricht angeben.' });
+  db.prepare('INSERT INTO contact_messages (name, email, message, kurs) VALUES (?, ?, ?, ?)').run(name, email, message, kurs);
+  res.json({ success: true });
+});
+app.get('/api/contact', requireAuth, (_req, res) => {
+  res.json(db.prepare('SELECT * FROM contact_messages ORDER BY created_at DESC').all());
+});
+app.delete('/api/contact/:id', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM contact_messages WHERE id = ?').run(req.params.id);
+  res.json({ success: true });
+});
+
 // ── Start ─────────────────────────────────────────────────
 app.listen(PORT, () => {
   console.log(`✓ Server läuft auf http://localhost:${PORT}`);

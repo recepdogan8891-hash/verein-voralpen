@@ -83,18 +83,35 @@ document.getElementById('m-pass').addEventListener('keydown', e => {
 // ── Contact form ───────────────────────────────────────────
 const contactForm = document.getElementById('contact-form');
 if (contactForm) {
-  contactForm.addEventListener('submit', e => {
+  contactForm.addEventListener('submit', async e => {
     e.preventDefault();
     const btn = contactForm.querySelector('button[type="submit"]');
     const success = document.getElementById('form-success');
+    const fd = new FormData(contactForm);
+    const body = {
+      name: fd.get('name') || '',
+      email: fd.get('email') || '',
+      message: fd.get('message') || '',
+      kurs: fd.getAll('kurs').join(', ')
+    };
     btn.textContent = 'Wird gesendet…';
     btn.disabled = true;
-    setTimeout(() => {
+    try {
+      const r = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Fehler');
       contactForm.reset();
+      if (success) success.style.display = 'block';
+    } catch (err) {
+      alert(err.message || 'Die Nachricht konnte nicht gesendet werden. Bitte später erneut versuchen.');
+    } finally {
       btn.textContent = 'Absenden';
       btn.disabled = false;
-      if (success) success.style.display = 'block';
-    }, 1000);
+    }
   });
 }
 
