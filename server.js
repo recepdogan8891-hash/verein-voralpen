@@ -234,6 +234,7 @@ app.get('/api/auth', (req, res) => {
 const getPostImages = db.prepare('SELECT id, image_path FROM post_images WHERE post_id = ? ORDER BY sort_order, id');
 
 app.get('/api/posts', (_req, res) => {
+  moveFinishedEvents();
   const posts = db.prepare('SELECT * FROM posts ORDER BY created_at DESC').all();
   const result = posts.map(p => ({
     ...p,
@@ -378,9 +379,33 @@ db.exec(`
 try { db.exec(`ALTER TABLE announcements ADD COLUMN online_link TEXT DEFAULT ''`); } catch(_) {}
 try { db.exec(`ALTER TABLE announcements ADD COLUMN event_date TEXT DEFAULT ''`); } catch(_) {}
 
+// Move events whose date has passed into Vergangene Veranstaltungen (posts).
+function zurichToday() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Zurich' }); }
+function moveFinishedEvents() {
+  const today = zurichToday();
+  const rows = db.prepare("SELECT * FROM announcements WHERE type = 'event' AND event_date != '' AND event_date < ?").all(today);
+  if (!rows.length) return;
+  const insPost = db.prepare('INSERT INTO posts (title, content, image_path, created_at) VALUES (?, ?, ?, ?)');
+  const insImg = db.prepare('INSERT INTO post_images (post_id, image_path, sort_order) VALUES (?, ?, 0)');
+  const del = db.prepare('DELETE FROM announcements WHERE id = ?');
+  const tx = db.transaction((list) => {
+    for (const r of list) {
+      let text = r.content || '';
+      if (r.time_text) text += '\n\nUhrzeit: ' + r.time_text;
+      if (r.location) text += '\nOrt: ' + r.location;
+      const pid = insPost.run(r.title, text, r.image_path || null, r.event_date + ' 12:00:00').lastInsertRowid;
+      if (r.image_path) insImg.run(pid, r.image_path);
+      del.run(r.id);
+    }
+  });
+  tx(rows);
+}
+setInterval(moveFinishedEvents, 60 * 60 * 1000);
+
 // Public: upcoming events only (today or later, Europe/Zurich)
 app.get('/api/events/upcoming', (_req, res) => {
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Zurich' });
+  moveFinishedEvents();
+  const today = zurichToday();
   res.json(db.prepare(
     "SELECT id, title, content, time_text, location, form_url, online_link, image_path, event_date FROM announcements WHERE type = 'event' AND event_date != '' AND event_date >= ? ORDER BY event_date ASC, id ASC"
   ).all(today));
