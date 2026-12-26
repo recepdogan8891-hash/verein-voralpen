@@ -495,6 +495,30 @@ app.delete('/api/contact/:id', requireAuth, (req, res) => {
   res.json({ success: true });
 });
 
+// ── Team members (Über uns) ───────────────────────────────
+db.exec("CREATE TABLE IF NOT EXISTS team_members (id INTEGER PRIMARY KEY AUTOINCREMENT, first_name TEXT NOT NULL, last_name TEXT NOT NULL, profession TEXT DEFAULT '', gender TEXT DEFAULT 'w', photo_path TEXT, sort_order INTEGER DEFAULT 0, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
+app.get('/api/team', (_req, res) => {
+  res.json(db.prepare('SELECT id, first_name, last_name, profession, gender, photo_path FROM team_members ORDER BY sort_order ASC, id ASC').all());
+});
+app.post('/api/team', requireAuth, upload.single('photo'), (req, res) => {
+  const first = String(req.body.first_name || '').trim().slice(0, 100);
+  const last = String(req.body.last_name || '').trim().slice(0, 100);
+  const prof = String(req.body.profession || '').trim().slice(0, 150);
+  const gender = req.body.gender === 'm' ? 'm' : 'w';
+  if (!first || !last) return res.status(400).json({ error: 'Bitte Vorname und Nachname angeben.' });
+  const photo = req.file ? '/uploads/' + req.file.filename : null;
+  const r = db.prepare("INSERT INTO team_members (first_name, last_name, profession, gender, photo_path, sort_order) VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM team_members))").run(first, last, prof, gender, photo);
+  res.json({ success: true, id: r.lastInsertRowid });
+});
+app.delete('/api/team/:id', requireAuth, (req, res) => {
+  const row = db.prepare('SELECT photo_path FROM team_members WHERE id = ?').get(req.params.id);
+  db.prepare('DELETE FROM team_members WHERE id = ?').run(req.params.id);
+  if (row && row.photo_path && row.photo_path.startsWith('/uploads/')) {
+    try { fs.unlinkSync(path.join(__dirname, 'uploads', path.basename(row.photo_path))); } catch (_) {}
+  }
+  res.json({ success: true });
+});
+
 // ── Error handler: always answer with JSON + readable reason ──
 app.use((err, _req, res, _next) => {
   console.error('Request error:', err.message);

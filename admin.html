@@ -390,6 +390,29 @@
       </div>
     </div>
 
+    <!-- Team (Über uns) -->
+    <div class="panel" style="grid-column: 1 / -1;">
+      <h2>👥 Team (Über uns)</h2>
+      <div id="team-list" style="margin-bottom:24px;"><div class="empty-state">Wird geladen…</div></div>
+      <div style="border-top:2px solid #e5e7eb; padding-top:20px;">
+        <h3 style="font-size:0.95rem; font-weight:700; color:#1a3c5e; margin-bottom:16px;">➕ Teammitglied hinzufügen</h3>
+        <form id="team-form" enctype="multipart/form-data">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="form-group"><label>Vorname *</label><input type="text" name="first_name" required></div>
+            <div class="form-group"><label>Nachname *</label><input type="text" name="last_name" required></div>
+          </div>
+          <div class="form-group"><label>Beruf / Funktion</label><input type="text" name="profession" placeholder="z.B. Präsidentin"></div>
+          <div class="form-group"><label>Geschlecht (für Platzhalterbild, falls kein Foto)</label>
+            <select name="gender"><option value="w">Frau</option><option value="m">Mann</option></select>
+          </div>
+          <div class="form-group"><label>Foto (optional)</label><input type="file" name="photo" accept="image/*"></div>
+          <button type="submit" class="btn" id="team-submit-btn" style="max-width:200px;">Speichern</button>
+          <div id="team-success" class="alert success">✓ Teammitglied gespeichert!</div>
+          <div id="team-error" class="alert error">Fehler beim Speichern.</div>
+        </form>
+      </div>
+    </div>
+
     <!-- 1: Vergangene Veranstaltung hinzufügen -->
     <div class="panel">
       <h2>🖼 Vergangene Veranstaltung hinzufügen</h2>
@@ -720,6 +743,60 @@
     if (e.target === document.getElementById('edit-modal')) closeEditModal();
   });
 
+  // ── Team ──
+  async function loadTeam() {
+    const r = await fetch('/api/team');
+    if (!r.ok) return;
+    const items = await r.json();
+    const list = document.getElementById('team-list');
+    if (!items.length) { list.innerHTML = '<div class="empty-state">Noch keine Teammitglieder.</div>'; return; }
+    list.innerHTML = items.map(m => {
+      const img = m.photo_path || (m.gender === 'm' ? 'images/avatar-mann.svg' : 'images/avatar-frau.svg');
+      return '<div class="post-item">' +
+        '<img src="' + escHtml(img) + '" alt="" style="width:70px;height:70px;object-fit:cover;border-radius:8px;">' +
+        '<div class="post-info"><h3>' + escHtml(m.first_name + ' ' + m.last_name) + '</h3>' +
+        (m.profession ? '<p>' + escHtml(m.profession) + '</p>' : '') +
+        '<span class="post-date">' + (m.photo_path ? 'mit Foto' : (m.gender === 'm' ? 'Platzhalter: Mann' : 'Platzhalter: Frau')) + '</span></div>' +
+        '<div class="post-actions"><button class="btn-sm btn-danger" onclick="deleteTeam(' + m.id + ')">Löschen</button></div></div>';
+    }).join('');
+  }
+
+  async function deleteTeam(id) {
+    if (!confirm('Teammitglied wirklich löschen?')) return;
+    const r = await fetch('/api/team/' + id, { method: 'DELETE' });
+    if (r.ok) loadTeam();
+  }
+
+  document.getElementById('team-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = document.getElementById('team-submit-btn');
+    const suc = document.getElementById('team-success');
+    const err = document.getElementById('team-error');
+    suc.style.display = 'none'; err.style.display = 'none';
+    btn.disabled = true; btn.textContent = 'Wird gespeichert…';
+    let r;
+    try {
+      r = await fetch('/api/team', { method: 'POST', body: new FormData(e.target) });
+    } catch (netErr) {
+      err.textContent = 'Keine Verbindung zum Server: ' + netErr.message;
+      err.style.display = 'block';
+      btn.disabled = false; btn.textContent = 'Speichern';
+      return;
+    }
+    if (r.ok) {
+      suc.style.display = 'block';
+      e.target.reset();
+      loadTeam();
+    } else {
+      let msg = 'Fehler beim Speichern (HTTP ' + r.status + ').';
+      if (r.status === 413) msg = 'Das Foto ist zu gross für den Server. Bitte ein kleineres Foto verwenden.';
+      try { const d = await r.json(); if (d.error) msg = d.error; } catch (_) {}
+      err.textContent = msg;
+      err.style.display = 'block';
+    }
+    btn.disabled = false; btn.textContent = 'Speichern';
+  });
+
   // ── Kontaktanfragen ──
   async function loadContacts() {
     const r = await fetch('/api/contact');
@@ -817,6 +894,7 @@
 
   function showAdmin() {
     loadContacts();
+    loadTeam();
     loginScreen.style.display = 'none';
     adminScreen.style.display = 'block';
     loadAnnouncements();

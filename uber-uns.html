@@ -86,6 +86,21 @@
   </div>
 </section>
 
+<section>
+  <div class="container">
+    <h2 style="font-size:1.6rem; font-weight:800; color:#1a3c5e; margin-bottom:32px; text-align:center;">Vorstand und Team</h2>
+    <div id="team-grid" class="team-grid"></div>
+  </div>
+</section>
+<style>
+  .team-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:24px; }
+  .team-card { background:#fff; border-radius:12px; overflow:hidden; box-shadow:0 2px 14px rgba(0,0,0,0.08); border:1px solid #e5e7eb; text-align:center; }
+  .team-card img { width:100%; aspect-ratio:1/1; object-fit:cover; display:block; background:#dfe6ee; }
+  .team-card .tc-body { padding:16px 14px 20px; }
+  .team-card h3 { font-size:1.05rem; font-weight:800; color:#1a3c5e; margin-bottom:4px; }
+  .team-card p { font-size:0.9rem; color:#555; }
+</style>
+
 <footer>
   <div class="container">
     <div class="footer-top">
@@ -122,6 +137,19 @@
 </footer>
 
 <script src="js/main.js"></script>
+<script>
+function teamEsc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+fetch('/api/team').then(function(r){ return r.json(); }).then(function(list){
+  var grid = document.getElementById('team-grid');
+  if (!list.length) { grid.parentElement.parentElement.style.display = 'none'; return; }
+  grid.innerHTML = list.map(function(m){
+    var img = m.photo_path || (m.gender === 'm' ? 'images/avatar-mann.svg' : 'images/avatar-frau.svg');
+    return '<div class="team-card"><img src="' + teamEsc(img) + '" alt="' + teamEsc(m.first_name + ' ' + m.last_name) + '">' +
+      '<div class="tc-body"><h3>' + teamEsc(m.first_name + ' ' + m.last_name) + '</h3>' +
+      (m.profession ? '<p>' + teamEsc(m.profession) + '</p>' : '') + '</div></div>';
+  }).join('');
+}).catch(function(){});
+</script>
 </body>
 </html>
 
