@@ -392,6 +392,26 @@
       </div>
     </div>
 
+    <!-- Jahresberichte -->
+    <div class="panel" style="grid-column: 1 / -1;">
+      <h2>📄 Jahresberichte (PDF)</h2>
+      <div id="report-list" style="margin-bottom:24px;"><div class="empty-state">Wird geladen…</div></div>
+      <div style="border-top:2px solid #e5e7eb; padding-top:20px;">
+        <h3 id="report-form-title" style="font-size:0.95rem; font-weight:700; color:#1a3c5e; margin-bottom:16px;">➕ Jahresbericht hinzufügen</h3>
+        <form id="report-form" enctype="multipart/form-data">
+          <div style="display:grid; grid-template-columns:1fr 2fr; gap:12px;">
+            <div class="form-group"><label>Jahr *</label><input type="number" name="year" min="2000" max="2100" required></div>
+            <div class="form-group"><label>Titel (optional)</label><input type="text" name="title" placeholder="z.B. Jahresbericht 2025"></div>
+          </div>
+          <div class="form-group"><label>PDF-Datei * (bei Bearbeitung optional)</label><input type="file" name="pdf" accept="application/pdf"></div>
+          <button type="submit" class="btn" id="report-submit-btn" style="max-width:200px;">Speichern</button>
+          <button type="button" class="btn" id="report-cancel-btn" onclick="cancelReportEdit()" style="max-width:200px; display:none; background:#6b7280;">Abbrechen</button>
+          <div id="report-success" class="alert success">✓ Jahresbericht gespeichert!</div>
+          <div id="report-error" class="alert error">Fehler beim Speichern.</div>
+        </form>
+      </div>
+    </div>
+
     <!-- Team (Über uns) -->
     <div class="panel" style="grid-column: 1 / -1;">
       <h2>👥 Team (Über uns)</h2>
@@ -747,6 +767,76 @@
     if (e.target === document.getElementById('edit-modal')) closeEditModal();
   });
 
+  // ── Jahresberichte ──
+  async function loadReports() {
+    const r = await fetch('/api/reports');
+    if (!r.ok) return;
+    const items = await r.json();
+    window.reportCache = items;
+    const list = document.getElementById('report-list');
+    if (!items.length) { list.innerHTML = '<div class="empty-state">Noch keine Jahresberichte.</div>'; return; }
+    list.innerHTML = items.map(x => '<div class="post-item">' +
+      '<div class="post-thumb-placeholder">📄</div>' +
+      '<div class="post-info"><h3>' + x.year + (x.title ? ' – ' + escHtml(x.title) : '') + '</h3>' +
+      '<a href="' + escHtml(x.file_path) + '" target="_blank" rel="noopener" style="font-size:0.85rem;">PDF öffnen</a></div>' +
+      '<div class="post-actions"><button class="btn-sm" style="background:#2a7de1;color:#fff;" onclick="editReport(' + x.id + ')">Bearbeiten</button> <button class="btn-sm btn-danger" onclick="deleteReport(' + x.id + ')">Löschen</button></div></div>').join('');
+  }
+  function editReport(id) {
+    const x = (window.reportCache || []).find(y => y.id === id);
+    if (!x) return;
+    const f = document.getElementById('report-form');
+    f.elements['year'].value = x.year;
+    f.elements['title'].value = x.title || '';
+    f.elements['pdf'].value = '';
+    window.editingReportId = id;
+    document.getElementById('report-submit-btn').textContent = 'Änderungen speichern';
+    document.getElementById('report-cancel-btn').style.display = 'inline-block';
+    f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function cancelReportEdit(keepMessage) {
+    document.getElementById('report-form').reset();
+    window.editingReportId = null;
+    document.getElementById('report-submit-btn').textContent = 'Speichern';
+    document.getElementById('report-cancel-btn').style.display = 'none';
+    if (!keepMessage) document.getElementById('report-success').style.display = 'none';
+  }
+  window.editReport = editReport;
+  window.cancelReportEdit = cancelReportEdit;
+  async function deleteReport(id) {
+    if (!confirm('Jahresbericht wirklich löschen?')) return;
+    const r = await fetch('/api/reports/' + id, { method: 'DELETE' });
+    if (r.ok) loadReports();
+  }
+  document.getElementById('report-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = document.getElementById('report-submit-btn');
+    const suc = document.getElementById('report-success');
+    const err = document.getElementById('report-error');
+    suc.style.display = 'none'; err.style.display = 'none';
+    const editing = window.editingReportId;
+    if (!editing && !e.target.elements['pdf'].files.length) { err.textContent = 'Bitte eine PDF-Datei auswählen.'; err.style.display = 'block'; return; }
+    btn.disabled = true; btn.textContent = 'Wird hochgeladen…';
+    let r;
+    try {
+      r = await fetch(editing ? '/api/reports/' + editing : '/api/reports', { method: editing ? 'PUT' : 'POST', body: new FormData(e.target) });
+    } catch (netErr) {
+      err.textContent = 'Keine Verbindung zum Server: ' + netErr.message;
+      err.style.display = 'block';
+    }
+    if (r && r.ok) {
+      suc.style.display = 'block';
+      cancelReportEdit(true);
+      loadReports();
+    } else if (r) {
+      let msg = 'Fehler beim Speichern (HTTP ' + r.status + ').';
+      if (r.status === 413) msg = 'Die PDF-Datei ist zu gross für den Server (max. 20 MB).';
+      try { const d = await r.json(); if (d.error) msg = d.error; } catch (_) {}
+      err.textContent = msg;
+      err.style.display = 'block';
+    }
+    btn.disabled = false; btn.textContent = window.editingReportId ? 'Änderungen speichern' : 'Speichern';
+  });
+
   // ── Team ──
   async function loadTeam() {
     const r = await fetch('/api/team');
@@ -956,6 +1046,7 @@
   function showAdmin() {
     loadContacts();
     loadTeam();
+    loadReports();
     loginScreen.style.display = 'none';
     adminScreen.style.display = 'block';
     loadAnnouncements();

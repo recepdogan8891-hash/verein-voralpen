@@ -490,6 +490,46 @@ app.delete('/api/contact/:id', requireAuth, (req, res) => {
   res.json({ success: true });
 });
 
+// ── Annual reports (PDF) ──────────────────────────────────
+db.exec("CREATE TABLE IF NOT EXISTS annual_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, year INTEGER NOT NULL, title TEXT DEFAULT '', file_path TEXT NOT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
+const uploadPdf = multer({
+  storage,
+  limits: { fileSize: 30 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype === 'application/pdf') cb(null, true);
+    else cb(new Error('Nur PDF-Dateien erlaubt'));
+  }
+});
+function cleanYear(v) { const y = parseInt(v, 10); return (y >= 2000 && y <= 2100) ? y : null; }
+app.get('/api/reports', (_req, res) => {
+  res.json(db.prepare('SELECT id, year, title, file_path FROM annual_reports ORDER BY year DESC, id DESC').all());
+});
+app.post('/api/reports', requireAuth, uploadPdf.single('pdf'), (req, res) => {
+  const year = cleanYear(req.body.year);
+  if (!year) return res.status(400).json({ error: 'Bitte ein gültiges Jahr angeben (2000–2100).' });
+  if (!req.file) return res.status(400).json({ error: 'Bitte eine PDF-Datei auswählen.' });
+  const title = String(req.body.title || '').trim().slice(0, 200);
+  db.prepare('INSERT INTO annual_reports (year, title, file_path) VALUES (?, ?, ?)').run(year, title, '/uploads/' + req.file.filename);
+  res.json({ success: true });
+});
+app.put('/api/reports/:id', requireAuth, uploadPdf.single('pdf'), (req, res) => {
+  const item = db.prepare('SELECT * FROM annual_reports WHERE id = ?').get(req.params.id);
+  if (!item) return res.status(404).json({ error: 'Nicht gefunden' });
+  const year = cleanYear(req.body.year);
+  if (!year) return res.status(400).json({ error: 'Bitte ein gültiges Jahr angeben (2000–2100).' });
+  const title = String(req.body.title || '').trim().slice(0, 200);
+  let file = item.file_path;
+  if (req.file) { removeUploadFile(item.file_path); file = '/uploads/' + req.file.filename; }
+  db.prepare('UPDATE annual_reports SET year=?, title=?, file_path=? WHERE id=?').run(year, title, file, req.params.id);
+  res.json({ success: true });
+});
+app.delete('/api/reports/:id', requireAuth, (req, res) => {
+  const item = db.prepare('SELECT file_path FROM annual_reports WHERE id = ?').get(req.params.id);
+  db.prepare('DELETE FROM annual_reports WHERE id = ?').run(req.params.id);
+  if (item) removeUploadFile(item.file_path);
+  res.json({ success: true });
+});
+
 // ── Team members (Über uns) ───────────────────────────────
 db.exec("CREATE TABLE IF NOT EXISTS team_members (id INTEGER PRIMARY KEY AUTOINCREMENT, first_name TEXT NOT NULL, last_name TEXT NOT NULL, profession TEXT DEFAULT '', gender TEXT DEFAULT 'w', photo_path TEXT, sort_order INTEGER DEFAULT 0, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
 app.get('/api/team', (_req, res) => {

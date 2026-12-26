@@ -104,6 +104,21 @@
   .team-card p { font-size:0.9rem; color:#555; }
 </style>
 
+<section class="bg-light" id="reports-section" style="display:none;">
+  <div class="container">
+    <h2 style="font-size:1.6rem; font-weight:800; color:#1a3c5e; margin-bottom:24px; text-align:center;">Jahresberichte</h2>
+    <div id="reports-list" class="reports-list"></div>
+  </div>
+</section>
+<style>
+  .reports-list { display:flex; flex-direction:column; gap:12px; max-width:640px; margin:0 auto; }
+  .report-item { display:flex; align-items:center; justify-content:space-between; gap:16px; background:#fff; border:1px solid #e5e7eb; border-radius:10px; padding:14px 18px; box-shadow:0 2px 10px rgba(0,0,0,0.05); }
+  .report-item .ry { font-size:1.1rem; font-weight:800; color:#1a3c5e; }
+  .report-item .rt { font-size:0.9rem; color:#555; }
+  .report-item a { background:#2a7de1; color:#fff; padding:8px 16px; border-radius:6px; text-decoration:none; font-size:0.85rem; font-weight:600; white-space:nowrap; }
+  @media (max-width:520px) { .report-item { flex-direction:column; align-items:flex-start; } }
+</style>
+
 <footer>
   <div class="container">
     <div class="footer-top">
@@ -152,6 +167,20 @@ fetch('/api/team').then(function(r){ return r.json(); }).then(function(list){
       (m.profession ? '<p>' + teamEsc(m.profession) + '</p>' : '') + '</div></div>';
   }).join('');
 }).catch(function(){});
+</script>
+<script>
+(function(){
+  function rEsc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  fetch('/api/reports').then(function(r){ return r.json(); }).then(function(list){
+    if (!list.length) return;
+    document.getElementById('reports-section').style.display = 'block';
+    document.getElementById('reports-list').innerHTML = list.map(function(r){
+      return '<div class="report-item"><div><div class="ry">' + r.year + '</div>' +
+        (r.title ? '<div class="rt">' + rEsc(r.title) + '</div>' : '') + '</div>' +
+        '<a href="' + rEsc(r.file_path) + '" target="_blank" rel="noopener">PDF öffnen</a></div>';
+    }).join('');
+  }).catch(function(){});
+})();
 </script>
 </body>
 </html>
