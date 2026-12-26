@@ -380,10 +380,22 @@ try { db.exec(`ALTER TABLE announcements ADD COLUMN online_link TEXT DEFAULT ''`
 try { db.exec(`ALTER TABLE announcements ADD COLUMN event_date TEXT DEFAULT ''`); } catch(_) {}
 
 // Move events whose date has passed into Vergangene Veranstaltungen (posts).
+function zurichNow() { return new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Zurich' })); }
+// An event is over on its date only after its start time (time_text like '16:00' or '17:00 Uhr').
+function eventIsOver(ev, now) {
+  const pad = n => String(n).padStart(2, '0');
+  const today = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+  if (ev.event_date < today) return true;
+  if (ev.event_date > today) return false;
+  const m = /(\d{1,2})[:.](\d{2})/.exec(ev.time_text || '');
+  if (!m) return false;
+  return now.getHours() * 60 + now.getMinutes() > parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+}
 function zurichToday() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Zurich' }); }
 function moveFinishedEvents() {
   const today = zurichToday();
-  const rows = db.prepare("SELECT * FROM announcements WHERE type = 'event' AND event_date != '' AND event_date < ?").all(today);
+  const now = zurichNow();
+  const rows = db.prepare("SELECT * FROM announcements WHERE type = 'event' AND event_date != '' AND event_date <= ?").all(today).filter(ev => eventIsOver(ev, now));
   if (!rows.length) return;
   const insPost = db.prepare('INSERT INTO posts (title, content, image_path, created_at) VALUES (?, ?, ?, ?)');
   const insImg = db.prepare('INSERT INTO post_images (post_id, image_path, sort_order) VALUES (?, ?, 0)');
@@ -408,7 +420,7 @@ app.get('/api/events/upcoming', (_req, res) => {
   const today = zurichToday();
   res.json(db.prepare(
     "SELECT id, title, content, time_text, location, form_url, online_link, image_path, event_date FROM announcements WHERE type = 'event' AND event_date != '' AND event_date >= ? ORDER BY event_date ASC, id ASC"
-  ).all(today));
+  ).all(today).filter(ev => !eventIsOver(ev, zurichNow())));
 });
 
 app.get('/api/announcements', (_req, res) => {
