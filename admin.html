@@ -335,44 +335,6 @@
       <div id="contact-list"><div class="empty-state">Wird geladen…</div></div>
     </div>
 
-    <!-- 1: Vergangene Veranstaltung hinzufügen -->
-    <div class="panel">
-      <h2>🖼 Vergangene Veranstaltung hinzufügen</h2>
-      <form id="post-form" enctype="multipart/form-data">
-        <div class="form-group">
-          <label>Titel *</label>
-          <input type="text" id="post-title" name="title" placeholder="z.B. Kreative Bastelstunde 🎨" required>
-        </div>
-        <div class="form-group">
-          <label>Datum der Veranstaltung *</label>
-          <input type="date" id="post-date" name="event_date" required>
-        </div>
-        <div class="form-group">
-          <label>Beschreibung *</label>
-          <textarea id="post-content" name="content" placeholder="Was habt ihr erlebt?" required></textarea>
-        </div>
-        <div class="form-group">
-          <label>Fotos (optional, mehrere möglich)</label>
-          <div class="upload-area" id="upload-area" onclick="document.getElementById('image-input').click()">
-            <div class="upload-icon">📷</div>
-            <p>Fotos hier klicken oder ablegen</p>
-            <p style="font-size:0.75rem; color:#aaa; margin-top:4px;">JPG, PNG, WEBP – max. 15 MB pro Foto</p>
-            <div class="file-name" id="file-name"></div>
-            <input type="file" id="image-input" name="images" accept="image/*" multiple>
-          </div>
-        </div>
-        <button type="submit" class="btn" id="submit-btn">Veröffentlichen</button>
-        <div id="post-success" class="alert success">✓ Beitrag veröffentlicht!</div>
-        <div id="post-error" class="alert error">Fehler beim Speichern.</div>
-      </form>
-    </div>
-
-    <!-- 3: Vergangene Veranstaltungen -->
-    <div class="panel" id="posts-panel">
-      <h2>📋 Vergangene Veranstaltungen</h2>
-      <div id="posts-list"><div class="empty-state">Wird geladen…</div></div>
-    </div>
-
     <!-- 4: Kommende Veranstaltungen -->
     <div class="panel" style="grid-column: 1 / -1;">
       <h2>📅 Kommende Veranstaltungen</h2>
@@ -426,6 +388,44 @@
           <div id="ann-error" class="alert error">Fehler beim Speichern.</div>
         </form>
       </div>
+    </div>
+
+    <!-- 1: Vergangene Veranstaltung hinzufügen -->
+    <div class="panel">
+      <h2>🖼 Vergangene Veranstaltung hinzufügen</h2>
+      <form id="post-form" enctype="multipart/form-data">
+        <div class="form-group">
+          <label>Titel *</label>
+          <input type="text" id="post-title" name="title" placeholder="z.B. Kreative Bastelstunde 🎨" required>
+        </div>
+        <div class="form-group">
+          <label>Datum der Veranstaltung *</label>
+          <input type="date" id="post-date" name="event_date" required>
+        </div>
+        <div class="form-group">
+          <label>Beschreibung *</label>
+          <textarea id="post-content" name="content" placeholder="Was habt ihr erlebt?" required></textarea>
+        </div>
+        <div class="form-group">
+          <label>Fotos (optional, mehrere möglich)</label>
+          <div class="upload-area" id="upload-area" onclick="document.getElementById('image-input').click()">
+            <div class="upload-icon">📷</div>
+            <p>Fotos hier klicken oder ablegen</p>
+            <p style="font-size:0.75rem; color:#aaa; margin-top:4px;">JPG, PNG, WEBP – max. 15 MB pro Foto</p>
+            <div class="file-name" id="file-name"></div>
+            <input type="file" id="image-input" name="images" accept="image/*" multiple>
+          </div>
+        </div>
+        <button type="submit" class="btn" id="submit-btn">Veröffentlichen</button>
+        <div id="post-success" class="alert success">✓ Beitrag veröffentlicht!</div>
+        <div id="post-error" class="alert error">Fehler beim Speichern.</div>
+      </form>
+    </div>
+
+    <!-- 3: Vergangene Veranstaltungen -->
+    <div class="panel" id="posts-panel">
+      <h2>📋 Vergangene Veranstaltungen</h2>
+      <div id="posts-list"><div class="empty-state">Wird geladen…</div></div>
     </div>
 
   </div>
