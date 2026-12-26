@@ -373,58 +373,45 @@
       <div id="posts-list"><div class="empty-state">Wird geladen…</div></div>
     </div>
 
-    <!-- 4: Ankündigungen -->
+    <!-- 4: Kommende Veranstaltungen -->
     <div class="panel" style="grid-column: 1 / -1;">
-      <h2>📢 Ankündigungen verwalten</h2>
+      <h2>📅 Kommende Veranstaltungen</h2>
       <div id="ann-list" style="margin-bottom:24px;"><div class="empty-state">Wird geladen…</div></div>
 
       <div style="border-top:2px solid #e5e7eb; padding-top:20px;">
-        <h3 style="font-size:0.95rem; font-weight:700; color:#1a3c5e; margin-bottom:16px;">➕ Neue Ankündigung</h3>
+        <h3 style="font-size:0.95rem; font-weight:700; color:#1a3c5e; margin-bottom:16px;">➕ Kommende Veranstaltung hinzufügen</h3>
         <form id="ann-form" enctype="multipart/form-data">
-          <div class="form-group" style="display:flex; gap:16px; margin-bottom:20px;">
-            <label style="display:flex; align-items:center; gap:8px; font-weight:600; cursor:pointer;">
-              <input type="radio" name="type" value="event" id="ann-type-event" checked style="width:auto;"> Veranstaltung
-            </label>
-            <label style="display:flex; align-items:center; gap:8px; font-weight:600; cursor:pointer;">
-              <input type="radio" name="type" value="post" id="ann-type-post" style="width:auto;"> Beitrag
-            </label>
-          </div>
-
+          <input type="hidden" name="type" value="event">
           <div class="form-group">
             <label>Titel *</label>
             <input type="text" id="ann-title" name="title" placeholder="Titel" required>
           </div>
-
-          <div id="ann-event-fields">
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-              <div class="form-group">
-                <label>Datum</label>
-                <input type="text" id="ann-datum" name="date_text" placeholder="z.B. 15. Juni">
-              </div>
-              <div class="form-group">
-                <label>Uhrzeit</label>
-                <input type="text" id="ann-uhrzeit" name="time_text" placeholder="z.B. 17:00 Uhr">
-              </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="form-group">
+              <label>Datum *</label>
+              <input type="date" id="ann-date" name="event_date" required>
             </div>
             <div class="form-group">
-              <label>Ort</label>
-              <input type="text" id="ann-ort" name="location" placeholder="Ort">
-            </div>
-            <div class="form-group">
-              <label>Google Formular Link</label>
-              <input type="url" id="ann-formlink" name="form_url" placeholder="https://docs.google.com/forms/…">
-            </div>
-            <div class="form-group">
-              <label>Online-Meeting Link (Zoom / Google Meet / Teams)</label>
-              <input type="url" id="ann-online-link" name="online_link" placeholder="https://zoom.us/j/… oder meet.google.com/…">
+              <label>Uhrzeit</label>
+              <input type="text" id="ann-uhrzeit" name="time_text" placeholder="z.B. 17:00 Uhr">
             </div>
           </div>
-
           <div class="form-group">
-            <label>Beschreibung / Text *</label>
+            <label>Ort</label>
+            <input type="text" id="ann-ort" name="location" placeholder="Ort">
+          </div>
+          <div class="form-group">
+            <label>Anmeldelink (Google, Microsoft Forms usw.)</label>
+            <input type="url" id="ann-formlink" name="form_url" placeholder="https://…">
+          </div>
+          <div class="form-group">
+            <label>Online-Meeting Link (Zoom / Google Meet / Teams)</label>
+            <input type="url" id="ann-online-link" name="online_link" placeholder="https://…">
+          </div>
+          <div class="form-group">
+            <label>Beschreibung *</label>
             <textarea id="ann-content" name="content" placeholder="Text…" style="min-height:90px;" required></textarea>
           </div>
-
           <div class="form-group">
             <label>Foto (optional)</label>
             <div class="upload-area" style="padding:16px;" onclick="document.getElementById('ann-image-input').click()">
@@ -434,9 +421,8 @@
               <input type="file" id="ann-image-input" name="image" accept="image/*" style="display:none;">
             </div>
           </div>
-
           <button type="submit" class="btn" id="ann-submit-btn" style="max-width:200px;">Veröffentlichen</button>
-          <div id="ann-success" class="alert success">✓ Veröffentlicht!</div>
+          <div id="ann-success" class="alert success">✓ Veranstaltung gespeichert!</div>
           <div id="ann-error" class="alert error">Fehler beim Speichern.</div>
         </form>
       </div>
@@ -763,11 +749,6 @@
   }
 
   // ── Ankündigungen ──
-  document.querySelectorAll('input[name="type"]').forEach(r => r.addEventListener('change', () => {
-    const isEvent = document.getElementById('ann-type-event').checked;
-    document.getElementById('ann-event-fields').style.display = isEvent ? 'block' : 'none';
-  }));
-
   document.getElementById('ann-image-input').addEventListener('change', function() {
     document.getElementById('ann-file-name').textContent = this.files.length ? this.files[0].name : '';
     this.closest('.upload-area').classList.toggle('has-file', !!this.files.length);
@@ -786,9 +767,12 @@
       e.target.reset();
       document.getElementById('ann-file-name').textContent = '';
       document.getElementById('ann-image-input').closest('.upload-area').classList.remove('has-file');
-      document.getElementById('ann-event-fields').style.display = 'block';
       loadAnnouncements();
-    } else { err.style.display = 'block'; }
+    } else {
+      const d = await r.json().catch(() => ({}));
+      err.textContent = d.error || 'Fehler beim Speichern.';
+      err.style.display = 'block';
+    }
     btn.disabled = false; btn.textContent = 'Veröffentlichen';
   });
 
@@ -806,7 +790,7 @@
           <h3>${escHtml(item.title)}</h3>
           <p style="font-size:0.78rem; color:#2a7de1; font-weight:600; margin-bottom:2px;">${item.type === 'event' ? 'Veranstaltung' : 'Beitrag'}</p>
           <p>${escHtml(item.content.substring(0, 70))}${item.content.length > 70 ? '…' : ''}</p>
-          <span class="post-date">${formatDate(item.created_at)}</span>
+          <span class="post-date">${item.event_date ? '📅 ' + item.event_date.split('-').reverse().join('.') : formatDate(item.created_at)}</span>
         </div>
         <div class="post-actions">
           <button class="btn-sm btn-danger" onclick="deleteAnnouncement(${item.id})">Löschen</button>

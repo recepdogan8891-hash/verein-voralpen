@@ -376,20 +376,24 @@ db.exec(`
   );
 `);
 try { db.exec(`ALTER TABLE announcements ADD COLUMN online_link TEXT DEFAULT ''`); } catch(_) {}
+try { db.exec(`ALTER TABLE announcements ADD COLUMN event_date TEXT DEFAULT ''`); } catch(_) {}
 
 app.get('/api/announcements', (_req, res) => {
-  res.json(db.prepare('SELECT * FROM announcements ORDER BY created_at DESC').all());
+  res.json(db.prepare("SELECT * FROM announcements ORDER BY (event_date = '') ASC, event_date ASC, created_at DESC").all());
 });
 
 app.post('/api/announcements', requireAuth, upload.single('image'), (req, res) => {
-  const { type, title, content, date_text, time_text, location, form_url, online_link } = req.body;
-  if (!title || !content) return res.status(400).json({ error: 'Pflichtfelder fehlen' });
+  const { title, content, event_date, time_text, location, form_url, online_link } = req.body;
+  if (!title || !content || !event_date) return res.status(400).json({ error: 'Bitte Titel, Datum und Beschreibung ausfüllen.' });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(event_date)) return res.status(400).json({ error: 'Ungültiges Datum.' });
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Zurich' });
+  if (event_date < today) return res.status(400).json({ error: 'Das Datum darf nicht in der Vergangenheit liegen.' });
   const fu = cleanUrl(form_url), ol = cleanUrl(online_link);
   if (fu === null || ol === null) return res.status(400).json({ error: 'Bitte einen gültigen Link mit https:// angeben.' });
   const image_path = req.file ? `/uploads/${req.file.filename}` : null;
   const r = db.prepare(
-    'INSERT INTO announcements (type, title, content, date_text, time_text, location, form_url, online_link, image_path) VALUES (?,?,?,?,?,?,?,?,?)'
-  ).run(type || 'post', title, content, date_text || '', time_text || '', location || '', fu, ol, image_path);
+    "INSERT INTO announcements (type, title, content, date_text, time_text, location, form_url, online_link, image_path, event_date) VALUES ('event',?,?,'',?,?,?,?,?,?)"
+  ).run(title, content, time_text || '', location || '', fu, ol, image_path, event_date);
   res.json({ success: true, id: r.lastInsertRowid });
 });
 
