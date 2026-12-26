@@ -107,7 +107,10 @@
     .carousel-dot.active { background: white; }
   
   .upc-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:24px; }
-  .upc-card { background:#fff; border-radius:12px; overflow:hidden; box-shadow:0 2px 16px rgba(0,0,0,0.08); border:1px solid #e5e7eb; display:flex; flex-direction:column; }
+  .upc-card { background:#fff; border-radius:12px; overflow:hidden; box-shadow:0 4px 18px rgba(42,125,225,0.14); border:1px solid #cfe0f7; border-top:5px solid #2a7de1; display:flex; flex-direction:column; }
+  .upc-badge { align-self:flex-start; background:#e8f1fd; color:#1a56a0; font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:1px; padding:4px 10px; border-radius:20px; }
+  .past-note { color:#666; font-size:0.95rem; margin:-24px 0 28px; }
+  #events-grid .event-item img { filter:grayscale(35%); opacity:0.85; }
   .upc-card img { width:100%; height:180px; object-fit:cover; display:block; }
   .upc-body { padding:20px 22px; display:flex; flex-direction:column; gap:8px; flex:1; }
   .upc-body h3 { font-size:1.1rem; font-weight:800; color:#1a3c5e; }
@@ -168,7 +171,8 @@
 <!-- VERGANGENE VERANSTALTUNGEN -->
 <div class="events-bg">
   <div class="container">
-    <h2 style="font-size:1.6rem; font-weight:800; color:#1a3c5e; margin-bottom:40px;">Vergangene Veranstaltungen</h2>
+    <h2 style="font-size:1.6rem; font-weight:800; color:#1a3c5e; margin-bottom:8px;">Vergangene Veranstaltungen</h2>
+    <p class="past-note">Rückblick auf unsere bisherigen Veranstaltungen.</p>
     <div class="events-grid" id="events-grid">
       <div class="event-item" style="grid-column:1/-1; text-align:center; color:#666; padding:32px 0;" id="events-loading">Wird geladen…</div>
     </div>
@@ -343,7 +347,7 @@ fetch('/api/events/upcoming').then(r => r.json()).then(list => {
   if (!list.length) { box.innerHTML = '<div class="upc-empty">Zurzeit sind keine Veranstaltungen geplant.</div>'; return; }
   box.innerHTML = list.map(ev => '<div class="upc-card">' +
     (ev.image_path ? '<img src="' + esc(ev.image_path) + '" alt="' + esc(ev.title) + '">' : '') +
-    '<div class="upc-body"><h3>' + esc(ev.title) + '</h3>' + eventMeta(ev) +
+    '<div class="upc-body"><span class="upc-badge">Kommende Veranstaltung</span><h3>' + esc(ev.title) + '</h3>' + eventMeta(ev) +
     '<p>' + esc(ev.content) + '</p><div class="upc-actions">' + eventButtons(ev) + '</div></div></div>').join('');
 }).catch(() => {
   document.getElementById('upc-list').innerHTML = '<div class="upc-empty">Veranstaltungen konnten nicht geladen werden.</div>';
