@@ -105,7 +105,24 @@
       transition: background 0.2s;
     }
     .carousel-dot.active { background: white; }
-  </style>
+  
+  .upc-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:24px; }
+  .upc-card { background:#fff; border-radius:12px; overflow:hidden; box-shadow:0 2px 16px rgba(0,0,0,0.08); border:1px solid #e5e7eb; display:flex; flex-direction:column; }
+  .upc-card img { width:100%; height:180px; object-fit:cover; display:block; }
+  .upc-body { padding:20px 22px; display:flex; flex-direction:column; gap:8px; flex:1; }
+  .upc-body h3 { font-size:1.1rem; font-weight:800; color:#1a3c5e; }
+  .upc-meta { font-size:0.88rem; color:#333; }
+  .upc-body p { font-size:0.9rem; color:#555; line-height:1.7; }
+  .upc-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:auto; padding-top:8px; }
+  .upc-btn { display:inline-block; padding:9px 18px; border-radius:6px; font-size:0.85rem; font-weight:600; color:#fff; background:#2a7de1; text-decoration:none; }
+  .upc-btn.online { background:#1a56a0; }
+  .upc-empty { color:#555; padding:24px 0; }
+  .next-box { background:#fff; border-radius:12px; box-shadow:0 2px 16px rgba(0,0,0,0.08); border:1px solid #e5e7eb; display:flex; gap:24px; align-items:center; padding:24px; max-width:900px; margin:0 auto; }
+  .next-box img { width:160px; height:120px; object-fit:cover; border-radius:8px; flex-shrink:0; }
+  .next-box h2 { font-size:1.3rem; font-weight:800; color:#1a3c5e; margin-bottom:6px; }
+  .next-box .upc-meta { margin-bottom:12px; }
+  @media (max-width:640px) { .next-box { flex-direction:column; text-align:left; } .next-box img { width:100%; height:160px; } }
+</style>
 </head>
 <body>
 
@@ -139,6 +156,14 @@
     <a href="kontakt.html">Kontakt</a>
   </nav>
 </header>
+
+<!-- KOMMENDE VERANSTALTUNGEN -->
+<div style="padding:56px 0 8px;">
+  <div class="container">
+    <h2 style="font-size:1.6rem; font-weight:800; color:#1a3c5e; margin-bottom:28px;">Kommende Veranstaltungen</h2>
+    <div id="upc-list" class="upc-grid"><div class="upc-empty">Wird geladen…</div></div>
+  </div>
+</div>
 
 <!-- VERGANGENE VERANSTALTUNGEN -->
 <div class="events-bg">
@@ -297,6 +322,33 @@ fetch('/api/posts')
 </footer>
 
 <script src="js/main.js"></script>
+<script>
+
+  function fmtDate(d){ const [y,m,dd]=d.split('-'); return dd+'.'+m+'.'+y; }
+  function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function eventMeta(ev){
+    let t = '<div class="upc-meta">📅 <strong>' + fmtDate(ev.event_date) + '</strong>' + (ev.time_text ? ' · 🕕 <strong>' + esc(ev.time_text) + '</strong>' : '') + '</div>';
+    if (ev.location) t += '<div class="upc-meta">📍 ' + esc(ev.location) + '</div>';
+    return t;
+  }
+  function eventButtons(ev){
+    let b='';
+    if (ev.form_url) b += '<a class="upc-btn" href="' + esc(ev.form_url) + '" target="_blank" rel="noopener noreferrer">Anmelden</a>';
+    if (ev.online_link) b += '<a class="upc-btn online" href="' + esc(ev.online_link) + '" target="_blank" rel="noopener noreferrer">🎥 Online beitreten</a>';
+    return b;
+  }
+
+fetch('/api/events/upcoming').then(r => r.json()).then(list => {
+  const box = document.getElementById('upc-list');
+  if (!list.length) { box.innerHTML = '<div class="upc-empty">Zurzeit sind keine Veranstaltungen geplant.</div>'; return; }
+  box.innerHTML = list.map(ev => '<div class="upc-card">' +
+    (ev.image_path ? '<img src="' + esc(ev.image_path) + '" alt="' + esc(ev.title) + '">' : '') +
+    '<div class="upc-body"><h3>' + esc(ev.title) + '</h3>' + eventMeta(ev) +
+    '<p>' + esc(ev.content) + '</p><div class="upc-actions">' + eventButtons(ev) + '</div></div></div>').join('');
+}).catch(() => {
+  document.getElementById('upc-list').innerHTML = '<div class="upc-empty">Veranstaltungen konnten nicht geladen werden.</div>';
+});
+</script>
 </body>
 </html>
 
