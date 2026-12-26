@@ -778,6 +778,7 @@
       loadAnnouncements();
     } else {
       let msg = 'Fehler beim Speichern (HTTP ' + r.status + ').';
+      if (r.status === 413) msg = 'Das Foto ist zu gross für den Server. Bitte ein kleineres Foto verwenden (max. 5 MB, z.B. vor dem Hochladen verkleinern).';
       try { const d = await r.json(); if (d.error) msg = d.error; } catch (_) {}
       err.textContent = msg;
       err.style.display = 'block';
