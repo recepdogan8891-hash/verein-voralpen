@@ -94,7 +94,9 @@
 </section>
 
 <style>
-  .team-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:24px; }
+  .team-grid { display:flex; flex-wrap:wrap; justify-content:center; gap:24px; }
+  .team-card { flex:0 0 240px; max-width:100%; }
+  @media (max-width:520px) { .team-card { flex:0 0 100%; max-width:300px; } }
   .team-card { background:#fff; border-radius:12px; overflow:hidden; box-shadow:0 2px 14px rgba(0,0,0,0.08); border:1px solid #e5e7eb; text-align:center; }
   .team-card img { width:100%; aspect-ratio:1/1; object-fit:cover; display:block; background:#dfe6ee; }
   .team-card .tc-body { padding:16px 14px 20px; }
