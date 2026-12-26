@@ -4,6 +4,7 @@ const multer = require('multer');
 const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -150,33 +151,70 @@ const upload = multer({
 });
 
 // ── Middleware ────────────────────────────────────────────
+// Credentials come from environment variables (never from the code / git)
+const ADMIN_USER = process.env.ADMIN_USER || 'admin';
+const ADMIN_PASS = process.env.ADMIN_PASS || '';
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+if (!ADMIN_PASS) console.warn('! ADMIN_PASS ist nicht gesetzt – Admin-Login ist deaktiviert.');
+if (!process.env.SESSION_SECRET) console.warn('! SESSION_SECRET ist nicht gesetzt – Sitzungen enden bei jedem Neustart.');
+
+app.set('trust proxy', 1);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(session({
-  secret: 'voralpen-secret-2024',
+  secret: SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
-  cookie: { secure: false, maxAge: 8 * 60 * 60 * 1000 }
+  cookie: { httpOnly: true, sameSite: 'lax', secure: 'auto', maxAge: 8 * 60 * 60 * 1000 }
 }));
-app.use(express.static('.'));
-app.use('/uploads', express.static('uploads'));
 
-// ── Admin credentials ─────────────────────────────────────
-const ADMIN_USER = 'admin';
-const ADMIN_PASS = 'voralpen2024';
+// Only serve what the website needs (NOT the project root: no server.js, database.db, package.json …)
+['css', 'js', 'images'].forEach(d => app.use('/' + d, express.static(path.join(__dirname, d))));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+app.get('/:page.html', (req, res, next) => {
+  const file = path.join(__dirname, req.params.page + '.html');
+  if (/^[\w-]+$/.test(req.params.page) && fs.existsSync(file)) return res.sendFile(file);
+  next();
+});
 
 const requireAuth = (req, res, next) => {
   if (req.session.isAdmin) return next();
   res.status(401).json({ error: 'Nicht autorisiert' });
 };
 
+// Only http(s) links are accepted (blocks javascript: etc.); empty is allowed
+const cleanUrl = (v) => {
+  v = (v || '').trim();
+  if (!v) return '';
+  try { const u = new URL(v); return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : null; }
+  catch (_) { return null; }
+};
+
 // ── Auth routes ───────────────────────────────────────────
+const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();
+const failures = new Map(); // ip -> { count, until }
+const MAX_FAILS = 5, LOCK_MS = 15 * 60 * 1000;
+
 app.post('/api/login', (req, res) => {
+  const ip = req.ip;
+  const f = failures.get(ip);
+  if (f && f.count >= MAX_FAILS && Date.now() < f.until) {
+    return res.status(429).json({ error: 'Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.' });
+  }
   const { username, password } = req.body;
-  if (username === ADMIN_USER && password === ADMIN_PASS) {
-    req.session.isAdmin = true;
-    res.json({ success: true });
+  const ok = ADMIN_PASS &&
+    crypto.timingSafeEqual(sha(username), sha(ADMIN_USER)) &&
+    crypto.timingSafeEqual(sha(password), sha(ADMIN_PASS));
+  if (ok) {
+    failures.delete(ip);
+    req.session.regenerate(() => {
+      req.session.isAdmin = true;
+      res.json({ success: true });
+    });
   } else {
+    const n = (f && Date.now() < f.until ? f.count : 0) + 1;
+    failures.set(ip, { count: n, until: Date.now() + LOCK_MS });
     res.status(401).json({ error: 'Falsche Zugangsdaten' });
   }
 });
@@ -274,18 +312,24 @@ app.get('/api/upcoming', (_req, res) => {
 
 app.post('/api/upcoming', requireAuth, upload.single('image'), (req, res) => {
   const { title, date_text, time_text, location, description, form_url } = req.body;
+  const online_link = '';
   if (!title || !date_text || !time_text || !location || !description)
     return res.status(400).json({ error: 'Pflichtfelder fehlen' });
+  const fu = cleanUrl(form_url), ol = cleanUrl(online_link);
+  if (fu === null || ol === null) return res.status(400).json({ error: 'Bitte einen gültigen Link mit https:// angeben.' });
   const image_path = req.file ? `/uploads/${req.file.filename}` : null;
   const r = db.prepare('INSERT INTO upcoming_events (title, date_text, time_text, location, description, form_url, image_path) VALUES (?,?,?,?,?,?,?)')
-    .run(title, date_text, time_text, location, description, form_url || '', image_path);
+    .run(title, date_text, time_text, location, description, fu, image_path);
   res.json({ success: true, id: r.lastInsertRowid });
 });
 
 app.put('/api/upcoming/:id', requireAuth, upload.single('image'), (req, res) => {
   const { title, date_text, time_text, location, description, form_url, remove_image } = req.body;
+  const online_link = '';
   if (!title || !date_text || !time_text || !location || !description)
     return res.status(400).json({ error: 'Pflichtfelder fehlen' });
+  const fu = cleanUrl(form_url), ol = cleanUrl(online_link);
+  if (fu === null || ol === null) return res.status(400).json({ error: 'Bitte einen gültigen Link mit https:// angeben.' });
   const ev = db.prepare('SELECT * FROM upcoming_events WHERE id = ?').get(req.params.id);
   if (!ev) return res.status(404).json({ error: 'Nicht gefunden' });
   let image_path;
@@ -297,10 +341,10 @@ app.put('/api/upcoming/:id', requireAuth, upload.single('image'), (req, res) => 
   }
   if (image_path !== undefined) {
     db.prepare('UPDATE upcoming_events SET title=?,date_text=?,time_text=?,location=?,description=?,form_url=?,image_path=? WHERE id=?')
-      .run(title, date_text, time_text, location, description, form_url || '', image_path, req.params.id);
+      .run(title, date_text, time_text, location, description, fu, image_path, req.params.id);
   } else {
     db.prepare('UPDATE upcoming_events SET title=?,date_text=?,time_text=?,location=?,description=?,form_url=? WHERE id=?')
-      .run(title, date_text, time_text, location, description, form_url || '', req.params.id);
+      .run(title, date_text, time_text, location, description, fu, req.params.id);
   }
   res.json({ success: true });
 });
@@ -338,16 +382,20 @@ app.get('/api/announcements', (_req, res) => {
 app.post('/api/announcements', requireAuth, upload.single('image'), (req, res) => {
   const { type, title, content, date_text, time_text, location, form_url, online_link } = req.body;
   if (!title || !content) return res.status(400).json({ error: 'Pflichtfelder fehlen' });
+  const fu = cleanUrl(form_url), ol = cleanUrl(online_link);
+  if (fu === null || ol === null) return res.status(400).json({ error: 'Bitte einen gültigen Link mit https:// angeben.' });
   const image_path = req.file ? `/uploads/${req.file.filename}` : null;
   const r = db.prepare(
     'INSERT INTO announcements (type, title, content, date_text, time_text, location, form_url, online_link, image_path) VALUES (?,?,?,?,?,?,?,?,?)'
-  ).run(type || 'post', title, content, date_text || '', time_text || '', location || '', form_url || '', online_link || '', image_path);
+  ).run(type || 'post', title, content, date_text || '', time_text || '', location || '', fu, ol, image_path);
   res.json({ success: true, id: r.lastInsertRowid });
 });
 
 app.put('/api/announcements/:id', requireAuth, upload.single('image'), (req, res) => {
   const { title, content, date_text, time_text, location, form_url, online_link, remove_image } = req.body;
   if (!title || !content) return res.status(400).json({ error: 'Pflichtfelder fehlen' });
+  const fu = cleanUrl(form_url), ol = cleanUrl(online_link);
+  if (fu === null || ol === null) return res.status(400).json({ error: 'Bitte einen gültigen Link mit https:// angeben.' });
   const item = db.prepare('SELECT * FROM announcements WHERE id = ?').get(req.params.id);
   if (!item) return res.status(404).json({ error: 'Nicht gefunden' });
   let image_path;
@@ -359,10 +407,10 @@ app.put('/api/announcements/:id', requireAuth, upload.single('image'), (req, res
   }
   if (image_path !== undefined) {
     db.prepare('UPDATE announcements SET title=?,content=?,date_text=?,time_text=?,location=?,form_url=?,online_link=?,image_path=? WHERE id=?')
-      .run(title, content, date_text||'', time_text||'', location||'', form_url||'', online_link||'', image_path, req.params.id);
+      .run(title, content, date_text||'', time_text||'', location||'', fu, ol, image_path, req.params.id);
   } else {
     db.prepare('UPDATE announcements SET title=?,content=?,date_text=?,time_text=?,location=?,form_url=?,online_link=? WHERE id=?')
-      .run(title, content, date_text||'', time_text||'', location||'', form_url||'', online_link||'', req.params.id);
+      .run(title, content, date_text||'', time_text||'', location||'', fu, ol, req.params.id);
   }
   res.json({ success: true });
 });
@@ -373,21 +421,6 @@ app.delete('/api/announcements/:id', requireAuth, (req, res) => {
   if (item.image_path) { const fp = '.' + item.image_path; if (fs.existsSync(fp)) fs.unlinkSync(fp); }
   db.prepare('DELETE FROM announcements WHERE id = ?').run(req.params.id);
   res.json({ success: true });
-});
-
-// ── Image Proxy (for face-blur CORS workaround) ──────────
-const https = require('https');
-app.get('/api/image-proxy', (req, res) => {
-  const url = req.query.url;
-  if (!url || !url.startsWith('https://assets.zyrosite.com/')) {
-    return res.status(400).send('Invalid URL');
-  }
-  https.get(url, (proxyRes) => {
-    res.setHeader('Content-Type', proxyRes.headers['content-type'] || 'image/jpeg');
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    proxyRes.pipe(res);
-  }).on('error', () => res.status(500).send('Proxy error'));
 });
 
 // ── Start ─────────────────────────────────────────────────

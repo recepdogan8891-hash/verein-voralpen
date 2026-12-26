@@ -307,7 +307,7 @@ function openEventModal(ev) {
   const metaItems = [
     ev.date_text ? `<div class="ak-meta-item">📅 <strong>${escHtml(ev.date_text)}</strong></div>` : '',
     ev.time_text ? `<div class="ak-meta-item">🕕 <strong>${escHtml(ev.time_text)}</strong></div>` : '',
-    ev.location  ? `<div class="ak-meta-item">📍 <strong><a href="${mapsUrl}" target="_blank" style="color:inherit;text-decoration:underline;">${escHtml(ev.location)}</a></strong></div>` : ''
+    ev.location  ? `<div class="ak-meta-item">📍 <strong><a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;">${escHtml(ev.location)}</a></strong></div>` : ''
   ].filter(Boolean).join('');
   meta.innerHTML = metaItems;
   meta.style.display = metaItems ? '' : 'none';
@@ -319,10 +319,10 @@ function openEventModal(ev) {
   btnWrap.style.flexWrap = 'wrap';
   btnWrap.innerHTML = [
     ev.form_url && ev.form_url.trim()
-      ? `<a href="${ev.form_url}" target="_blank" class="btn btn-primary" style="font-size:0.88rem;padding:10px 22px;">Google Formular öffnen</a>`
+      ? `<a href="${escHtml(ev.form_url)}" rel="noopener noreferrer" target="_blank" class="btn btn-primary" style="font-size:0.88rem;padding:10px 22px;">Google Formular öffnen</a>`
       : '',
     ev.online_link && ev.online_link.trim()
-      ? `<a href="${ev.online_link}" target="_blank" class="btn btn-primary" style="font-size:0.88rem;padding:10px 22px;background:#1a56a0;">🎥 Online beitreten</a>`
+      ? `<a href="${escHtml(ev.online_link)}" rel="noopener noreferrer" target="_blank" class="btn btn-primary" style="font-size:0.88rem;padding:10px 22px;background:#1a56a0;">🎥 Online beitreten</a>`
       : ''
   ].join('');
 
