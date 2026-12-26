@@ -102,6 +102,7 @@
   .team-card .tc-body { padding:16px 14px 20px; }
   .team-card h3 { font-size:1.05rem; font-weight:800; color:#1a3c5e; margin-bottom:4px; }
   .team-card p { font-size:0.9rem; color:#555; }
+  .team-card .tc-bio { margin-top:10px; font-size:0.85rem; color:#444; line-height:1.6; text-align:left; }
 </style>
 
 <section class="bg-light" id="reports-section" style="display:none;">
@@ -164,7 +165,8 @@ fetch('/api/team').then(function(r){ return r.json(); }).then(function(list){
     var img = m.photo_path || (m.gender === 'm' ? 'images/avatar-mann.svg' : 'images/avatar-frau.svg');
     return '<div class="team-card"><img src="' + teamEsc(img) + '" alt="' + teamEsc(m.first_name + ' ' + m.last_name) + '">' +
       '<div class="tc-body"><h3>' + teamEsc(m.first_name + ' ' + m.last_name) + '</h3>' +
-      (m.profession ? '<p>' + teamEsc(m.profession) + '</p>' : '') + '</div></div>';
+      (m.profession ? '<p>' + teamEsc(m.profession) + '</p>' : '') +
+      (m.bio ? '<p class="tc-bio">' + teamEsc(m.bio) + '</p>' : '') + '</div></div>';
   }).join('');
 }).catch(function(){});
 </script>

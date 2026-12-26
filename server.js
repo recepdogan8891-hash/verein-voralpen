@@ -531,9 +531,10 @@ app.delete('/api/reports/:id', requireAuth, (req, res) => {
 });
 
 // ── Team members (Über uns) ───────────────────────────────
+try { db.exec("ALTER TABLE team_members ADD COLUMN bio TEXT DEFAULT ''"); } catch (_) {}
 db.exec("CREATE TABLE IF NOT EXISTS team_members (id INTEGER PRIMARY KEY AUTOINCREMENT, first_name TEXT NOT NULL, last_name TEXT NOT NULL, profession TEXT DEFAULT '', gender TEXT DEFAULT 'w', photo_path TEXT, sort_order INTEGER DEFAULT 0, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
 app.get('/api/team', (_req, res) => {
-  res.json(db.prepare('SELECT id, first_name, last_name, profession, gender, photo_path FROM team_members ORDER BY sort_order ASC, id ASC').all());
+  res.json(db.prepare('SELECT id, first_name, last_name, profession, gender, photo_path, bio FROM team_members ORDER BY sort_order ASC, id ASC').all());
 });
 app.post('/api/team', requireAuth, upload.single('photo'), (req, res) => {
   const first = String(req.body.first_name || '').trim().slice(0, 100);
@@ -541,8 +542,9 @@ app.post('/api/team', requireAuth, upload.single('photo'), (req, res) => {
   const prof = String(req.body.profession || '').trim().slice(0, 150);
   const gender = req.body.gender === 'm' ? 'm' : 'w';
   if (!first || !last) return res.status(400).json({ error: 'Bitte Vorname und Nachname angeben.' });
+  const bio = String(req.body.bio || '').trim().slice(0, 1000);
   const photo = req.file ? '/uploads/' + req.file.filename : null;
-  const r = db.prepare("INSERT INTO team_members (first_name, last_name, profession, gender, photo_path, sort_order) VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM team_members))").run(first, last, prof, gender, photo);
+  const r = db.prepare("INSERT INTO team_members (first_name, last_name, profession, gender, photo_path, bio, sort_order) VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM team_members))").run(first, last, prof, gender, photo, bio);
   res.json({ success: true, id: r.lastInsertRowid });
 });
 app.put('/api/team/:id', requireAuth, upload.single('photo'), (req, res) => {
@@ -556,7 +558,8 @@ app.put('/api/team/:id', requireAuth, upload.single('photo'), (req, res) => {
   let photo = item.photo_path;
   if (req.file) { removeUploadFile(item.photo_path); photo = '/uploads/' + req.file.filename; }
   else if (req.body.remove_photo === '1') { removeUploadFile(item.photo_path); photo = null; }
-  db.prepare('UPDATE team_members SET first_name=?, last_name=?, profession=?, gender=?, photo_path=? WHERE id=?').run(first, last, prof, gender, photo, req.params.id);
+  const bio = String(req.body.bio || '').trim().slice(0, 1000);
+  db.prepare('UPDATE team_members SET first_name=?, last_name=?, profession=?, gender=?, photo_path=?, bio=? WHERE id=?').run(first, last, prof, gender, photo, bio, req.params.id);
   res.json({ success: true });
 });
 app.delete('/api/team/:id', requireAuth, (req, res) => {
